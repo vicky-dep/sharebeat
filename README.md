@@ -9,6 +9,29 @@ Aplicación web de radio colaborativa — Proyecto Intermodular de 2º DAW.
 - Base de datos: MySQL 8.4 LTS.
 - Contenedores: Docker y Docker Compose.
 
+
+## Documentación del proyecto
+
+La documentación de **ShareBeat** se encuentra organizada en GitHub Projects y en la carpeta `DOCS` del repositorio.
+
+### Gestión y planificación
+
+El proyecto se gestiona mediante GitHub Projects, donde se organizan las épicas, las historias de usuario, las prioridades y el seguimiento del desarrollo.
+
+| Recurso | Descripción | Enlace |
+|---|---|---|
+| Tablero Kanban | Seguimiento de las historias por estado | [Ver tablero](https://github.com/users/vicky-dep/projects/1/views/1) |
+| Product Backlog | Historias de usuario, responsables, prioridades y Story Points | [Ver tabla](https://github.com/users/vicky-dep/projects/1/views/2) |
+| GitHub Issues | Listado de las 12 historias de usuario | [Ver historias](https://github.com/vicky-dep/sharebeat/issues) |
+
+### Documentación técnica
+
+| Sesión | Documento | Enlace |
+|:---:|---|:---:|
+| **05** | Riesgos técnicos, contingencias y PRL | [Ver documento](DOCS/RISK_MANAGEMENT.md) |
+| **06** | Alcance del MVP, Story Points, matriz RACI y Gantt | [Ver documento](DOCS/ESTIMATION_GANTT.md) |
+| **07** | Especificación de Requisitos Software (ERS) | [Ver documento](DOCS/ERS.md) |
+
 ## Requisitos previos
 
 - Git.
