@@ -1,14 +1,15 @@
+
 # ShareBeat
 
 Aplicación web de radio colaborativa — Proyecto Intermodular de 2º DAW.
 
 ## Tecnologías
 
-- Frontend: Angular 20 (previsto).
+- Frontend: Angular 20 LTS y SCSS.
+- Entorno de desarrollo frontend: Node.js 24 LTS.
 - Backend: Java 21 y Spring Boot 3.5.7.
 - Base de datos: MySQL 8.4 LTS.
 - Contenedores: Docker y Docker Compose.
-
 
 ## Documentación del proyecto
 
@@ -31,6 +32,7 @@ El proyecto se gestiona mediante GitHub Projects, donde se organizan las épicas
 | **05** | Riesgos técnicos, contingencias y PRL | [Ver documento](DOCS/RISK_MANAGEMENT.md) |
 | **06** | Alcance del MVP, Story Points, matriz RACI y Gantt | [Ver documento](DOCS/ESTIMATION_GANTT.md) |
 | **07** | Especificación de Requisitos Software (ERS) | [Ver documento](DOCS/ERS.md) |
+| **08** | Arquitectura, patrones de diseño, rendimiento y prueba de concepto (PoC) | [Ver documento](DOCS/ARCHITECTURE.md) |
 
 ## Requisitos previos
 
@@ -38,23 +40,23 @@ El proyecto se gestiona mediante GitHub Projects, donde se organizan las épicas
 - Docker Engine y Docker Compose (o Docker Desktop).
 - Conexión a Internet para descargar las imágenes y dependencias.
 
-No es necesario instalar Java, Maven ni MySQL localmente.
+No es necesario instalar Java, Maven, MySQL, Node.js, npm ni Angular CLI localmente para ejecutar el proyecto mediante Docker.
 
 ## Instalación y ejecución
 
 ### 1. Clonar el repositorio
 
-Mediante SSH:
-
-```bash
-git clone git@github.com:vicky-dep/sharebeat.git
-cd sharebeat
-```
-
-También se puede clonar mediante HTTPS:
+Mediante HTTPS:
 
 ```bash
 git clone https://github.com/vicky-dep/sharebeat.git
+cd sharebeat
+```
+
+Si se dispone de una clave SSH configurada en GitHub, también se puede clonar mediante SSH:
+
+```bash
+git clone git@github.com:vicky-dep/sharebeat.git
 cd sharebeat
 ```
 
@@ -78,12 +80,15 @@ Si ese puerto está ocupado, se puede cambiar en `.env` sin modificar `docker-co
 docker compose up -d --build
 ```
 
-Este comando inicia dos servicios:
+Este comando inicia tres servicios:
 
 - `database`: MySQL 8.4.
 - `backend`: aplicación Spring Boot.
+- `frontend`: aplicación Angular 20.
 
 El backend espera a que MySQL supere su comprobación de disponibilidad antes de iniciarse.
+
+El frontend se inicia después del backend.
 
 ### 4. Comprobar los contenedores
 
@@ -91,7 +96,11 @@ El backend espera a que MySQL supere su comprobación de disponibilidad antes de
 docker compose ps
 ```
 
-Ambos servicios deben aparecer en ejecución.
+Los tres servicios deben aparecer en ejecución y el servicio `database` debe mostrar el estado `healthy`.
+
+Una vez iniciados, se puede acceder a la aplicación desde el navegador:
+
+[http://localhost:4200](http://localhost:4200)
 
 ### 5. Consultar los registros
 
@@ -103,6 +112,18 @@ Para consultar únicamente el backend:
 
 ```bash
 docker compose logs -f backend
+```
+
+Para consultar únicamente el frontend:
+
+```bash
+docker compose logs -f frontend
+```
+
+Para consultar únicamente la base de datos:
+
+```bash
+docker compose logs -f database
 ```
 
 ### 6. Detener el entorno
@@ -129,10 +150,11 @@ Las variables se definen en `.env.example` y se personalizan mediante `.env`.
 
 ## Puertos
 
-| Servicio | Dirección local |
-|---|---|
-| Spring Boot | http://localhost:8080 |
-| MySQL | 127.0.0.1:3307 (configurable mediante `DB_PORT`) |
+| Servicio | Dirección local | Puerto interno |
+|---|---|---|
+| Angular | [http://localhost:4200](http://localhost:4200) | 4200 |
+| Spring Boot | [http://localhost:8080](http://localhost:8080) | 8080 |
+| MySQL | 127.0.0.1:3307 (configurable mediante `DB_PORT`) | 3306 |
 
 Los puertos están publicados únicamente en localhost.
 
@@ -140,9 +162,23 @@ Dentro de Docker, Spring Boot se conecta a MySQL mediante el nombre del servicio
 
 Por tanto, modificar `DB_PORT` no afecta a la comunicación entre los contenedores.
 
+Los tres servicios comparten la red interna creada automáticamente por Docker Compose.
+
 ## Estado del proyecto
 
-Esta configuración corresponde al entorno inicial de desarrollo. Las funcionalidades de autenticación, salas colaborativas, reproducción musical y frontend Angular se incorporarán progresivamente.
+Actualmente se dispone de un entorno de desarrollo inicial completamente integrado mediante Docker Compose, con los tres servicios en funcionamiento:
+
+- Frontend Angular 20.
+- Backend Spring Boot.
+- Base de datos MySQL.
+- Conexión entre Spring Boot y MySQL verificada.
+- Acceso al frontend desde el navegador verificado.
+
+El frontend utiliza el servidor de desarrollo de Angular. Esta configuración está destinada al desarrollo local, no a producción.
+
+La comunicación completa entre Angular, Spring Boot y MySQL se validará mediante una prueba de concepto (PoC) en una rama independiente del repositorio.
+
+Las funcionalidades de autenticación, gestión de usuarios, salas colaborativas y reproducción musical se incorporarán progresivamente durante el desarrollo del MVP.
 
 ## Equipo
 
