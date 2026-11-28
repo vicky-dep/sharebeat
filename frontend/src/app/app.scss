@@ -1,0 +1,327 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  color: #172a27;
+  font-family: 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
+}
+
+.page-shell {
+  --ink: #172a27;
+  --muted: #647773;
+  --line: #dce5df;
+  --green: #176b52;
+  --green-soft: #e6f3eb;
+  --coral: #c4503d;
+  min-height: 100vh;
+  padding: 0 clamp(1.25rem, 5vw, 5.5rem);
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse at 86% 12%, rgba(205, 231, 211, 0.62), transparent 28rem),
+    linear-gradient(135deg, #f8faf6 0%, #edf4ef 52%, #f5f8f3 100%);
+}
+
+.topbar {
+  height: 5.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(23, 42, 39, 0.12);
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.wordmark-mark {
+  width: 2rem;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--green);
+  color: #fff;
+  font-family: Georgia, serif;
+  font-size: 1.15rem;
+  font-style: italic;
+}
+
+.environment-label,
+.eyebrow,
+.field-label {
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.11em;
+}
+
+.environment-label {
+  color: var(--muted);
+}
+
+.status-panel {
+  width: min(100%, 58rem);
+  margin: auto;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border: 1px solid rgba(23, 42, 39, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 252, 0.88);
+  box-shadow: 0 24px 70px rgba(37, 70, 56, 0.08);
+  animation: arrive 420ms ease-out both;
+}
+
+.panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 2rem;
+  padding-bottom: 2rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.eyebrow {
+  margin: 0 0 0.85rem;
+  color: var(--green);
+}
+
+h1 {
+  margin: 0;
+  color: var(--ink);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(2rem, 5vw, 3.15rem);
+  font-weight: 500;
+  line-height: 1.08;
+}
+
+.lede {
+  margin: 0.85rem 0 0;
+  color: var(--muted);
+  font-size: 0.98rem;
+  line-height: 1.55;
+}
+
+.status-indicator {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.status-indicator.is-connected {
+  border-color: #b7d9c4;
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.status-indicator.is-error {
+  border-color: #ecc5bd;
+  background: #fff1ed;
+  color: var(--coral);
+}
+
+.status-dot {
+  width: 0.48rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #a7b3ae;
+}
+
+.is-connected .status-dot {
+  background: #29956b;
+  box-shadow: 0 0 0 3px rgba(41, 149, 107, 0.12);
+}
+
+.is-error .status-dot {
+  background: var(--coral);
+}
+
+.record-area {
+  min-height: 12rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.record-grid {
+  display: grid;
+  grid-template-columns: minmax(8rem, 0.7fr) minmax(0, 2fr);
+  gap: 2rem;
+  padding: 2rem 0;
+  animation: arrive 320ms ease-out both;
+}
+
+.record-id,
+.record-message {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.field-label {
+  color: #7a8a84;
+}
+
+.record-id strong {
+  color: var(--green);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 2.4rem;
+  font-weight: 500;
+}
+
+.record-message p {
+  margin: 0;
+  color: var(--ink);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.25rem, 3vw, 1.85rem);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.source-note {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.source-mark {
+  color: var(--green);
+  font-size: 1rem;
+}
+
+code {
+  padding: 0.15rem 0.35rem;
+  border-radius: 4px;
+  background: #edf3ee;
+  color: #315b4c;
+  font-size: 0.92em;
+}
+
+.feedback-block {
+  padding: 2rem 0;
+}
+
+.feedback-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.45rem;
+}
+
+.feedback-copy {
+  margin: 0.55rem 0 1.2rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.retry-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.6rem;
+  padding: 0 0.9rem;
+  border: 1px solid #aacabb;
+  border-radius: 6px;
+  background: #f3faf5;
+  color: var(--green);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.retry-button:hover {
+  background: var(--green-soft);
+}
+
+.retry-button:focus-visible {
+  outline: 3px solid rgba(23, 107, 82, 0.3);
+  outline-offset: 2px;
+}
+
+.loading-block {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  color: var(--muted);
+}
+
+.loading-mark {
+  width: 1.1rem;
+  aspect-ratio: 1;
+  border: 2px solid #d6e3da;
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: spin 750ms linear infinite;
+}
+
+.page-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 0;
+  color: #74837e;
+  font-size: 0.75rem;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 620px) {
+  .page-shell {
+    padding-inline: 1rem;
+  }
+
+  .topbar {
+    height: 4.5rem;
+  }
+
+  .environment-label {
+    font-size: 0.58rem;
+  }
+
+  .panel-heading {
+    flex-direction: column;
+    gap: 1.2rem;
+  }
+
+  .record-grid {
+    grid-template-columns: 1fr;
+    gap: 1.35rem;
+  }
+
+  .page-footer {
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
