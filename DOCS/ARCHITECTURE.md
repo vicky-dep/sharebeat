@@ -129,20 +129,38 @@ No se incorpora proxy inverso ni Redis en la PoC porque no forman parte de la co
 La Prueba de Concepto tiene como objetivo validar la comunicación
 end-to-end entre Angular, Spring Boot y MySQL mediante Docker Compose.
 
-Se desarrollará en la rama independiente `feat/poc-architecture`,
+Se desarrollo en la rama independiente `feat/poc-architecture`,
 manteniendo la rama `main` como base de desarrollo del proyecto.
 
 ### 5.1. Estructura de carpetas
 
-Pendiente de incorporar la estructura definitiva tras la implementación
-de la PoC.
+```text
+backend/
+├── src/main/java/com/sharebeat/
+│   ├── controller/HealthController.java
+│   ├── dto/SystemStatusResponse.java
+│   ├── entity/SystemStatus.java
+│   ├── repository/SystemStatusRepository.java
+│   └── service/SystemStatusService.java
+└── src/main/resources/
+    ├── application.properties
+    └── schema.sql
+
+frontend/src/app/
+├── app.config.ts
+├── app.html
+├── app.scss
+├── app.spec.ts
+├── app.ts
+└── system-status.service.ts
+```
 
 ### 5.2. Comandos de despliegue Docker
 
 Desde la raíz del proyecto:
 
 ```bash
-docker compose -p sharebeat-poc up --build
+docker compose -p sharebeat-poc up --build -d
 ```
 
 Comprobación del estado de los contenedores:
@@ -153,16 +171,28 @@ docker compose -p sharebeat-poc ps
 
 ### 5.3. Evidencias visuales de funcionamiento
 
-Pendiente de incorporar las capturas reales de ejecución:
 
-- Contenedores Docker en funcionamiento.
-- Registro almacenado en MySQL.
-- Respuesta JSON del endpoint REST.
-- Interfaz Angular mostrando los datos recuperados de MySQL.
+Contenedores y estado de MySQL:
+
+[Compose](img/poc/01-compose.png)
+
+Registro consultado en MySQL:
+
+[Compose](img/poc/02-compose.png)
+
+Respuesta JSON del endpoint REST:
+
+[Compose](img/poc/03-compose.png)
+
+Dato recuperado en la interfaz Angular:
+
+[Compose](img/poc/04-compose.png)
+
+Petición desde el navegador:
+
+[Compose](img/poc/05-compose.png)
 
 ### 5.4. Resultado de la implementación
-
-Las menciones a estructura y evidencias pendientes de los apartados 5.1 y 5.3 corresponden a la versión inicial de este documento. Tras implementar y ejecutar la PoC, se obtuvieron los siguientes resultados.
 
 La entidad `SystemStatus`, el repositorio `SystemStatusRepository`, el DTO `SystemStatusResponse`, el servicio `SystemStatusService` y el controlador `HealthController` implementan el flujo Controller–Service–Repository. El servicio consulta en MySQL el registro con identificador `1`, y el controlador lo devuelve como JSON en `GET /api/health`. CORS permite el origen `http://localhost:4200`.
 
@@ -175,23 +205,4 @@ if [ ! -f .env ]; then cp .env.example .env; fi
 docker compose down
 docker compose -p sharebeat-poc up --build -d
 docker compose -p sharebeat-poc ps
-
-Contenedores y estado de MySQL:
-
-img/poc/01-compose.png
-
-Registro consultado en MySQL:
-
-img/poc/02-compose.png
-
-Respuesta JSON del endpoint REST:
-
-img/poc/03-compose.png
-
-Dato recuperado en la interfaz Angular:
-
-img/poc/04-compose.png
-
-Petición desde el navegador:
-
-img/poc/05-compose.png
+```
