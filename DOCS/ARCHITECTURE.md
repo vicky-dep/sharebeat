@@ -159,3 +159,39 @@ Pendiente de incorporar las capturas reales de ejecución:
 - Registro almacenado en MySQL.
 - Respuesta JSON del endpoint REST.
 - Interfaz Angular mostrando los datos recuperados de MySQL.
+
+### 5.4. Resultado de la implementación
+
+Las menciones a estructura y evidencias pendientes de los apartados 5.1 y 5.3 corresponden a la versión inicial de este documento. Tras implementar y ejecutar la PoC, se obtuvieron los siguientes resultados.
+
+La entidad `SystemStatus`, el repositorio `SystemStatusRepository`, el DTO `SystemStatusResponse`, el servicio `SystemStatusService` y el controlador `HealthController` implementan el flujo Controller–Service–Repository. El servicio consulta en MySQL el registro con identificador `1`, y el controlador lo devuelve como JSON en `GET /api/health`. CORS permite el origen `http://localhost:4200`.
+
+En Angular, `SystemStatusService` consume el endpoint mediante `HttpClient`. La interfaz muestra el estado de conexión, el identificador y el mensaje recibido de la API. La tabla `system_status` se crea y se inicializa mediante `schema.sql`, ejecutado al iniciar Spring Boot.
+
+Para repetir la comprobación, desde la raíz del proyecto:
+
+```bash
+if [ ! -f .env ]; then cp .env.example .env; fi
+docker compose down
+docker compose -p sharebeat-poc up --build -d
+docker compose -p sharebeat-poc ps
+
+Contenedores y estado de MySQL:
+
+img/poc/01-compose.png
+
+Registro consultado en MySQL:
+
+img/poc/02-compose.png
+
+Respuesta JSON del endpoint REST:
+
+img/poc/03-compose.png
+
+Dato recuperado en la interfaz Angular:
+
+img/poc/04-compose.png
+
+Petición desde el navegador:
+
+img/poc/05-compose.png
