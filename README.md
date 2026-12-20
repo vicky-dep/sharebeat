@@ -1,4 +1,3 @@
-
 # ShareBeat
 
 Aplicación web de radio colaborativa — Proyecto Intermodular de 2º DAW.
@@ -10,6 +9,7 @@ Aplicación web de radio colaborativa — Proyecto Intermodular de 2º DAW.
 - Backend: Java 21 y Spring Boot 3.5.7.
 - Base de datos: MySQL 8.4 LTS.
 - Contenedores: Docker y Docker Compose.
+- Documentación de API: OpenAPI 3.0.3 y Swagger UI.
 
 ## Documentación del proyecto
 
@@ -33,6 +33,14 @@ El proyecto se gestiona mediante GitHub Projects, donde se organizan las épicas
 | **06** | Alcance del MVP, Story Points, matriz RACI y Gantt | [Ver documento](DOCS/ESTIMATION_GANTT.md) |
 | **07** | Especificación de Requisitos Software (ERS) | [Ver documento](DOCS/ERS.md) |
 | **08** | Arquitectura, patrones de diseño, rendimiento y prueba de concepto (PoC) | [Ver documento](DOCS/ARCHITECTURE.md) |
+| **09** | Diseño y creación de la base de datos | [Ver documento](DOCS/DB_DESIGN.md) |
+| **10** | Diseño de API y Especificación OpenAPI | [Ver documento](DOCS/API_SPEC.md) |
+
+### Contrato de la API
+
+El contrato de interfaz REST se encuentra en [API/openapi.yaml](API/openapi.yaml).
+
+La documentación interactiva puede consultarse mediante Swagger UI en el entorno local.
 
 ## Requisitos previos
 
@@ -80,15 +88,18 @@ Si ese puerto está ocupado, se puede cambiar en `.env` sin modificar `docker-co
 docker compose up -d --build
 ```
 
-Este comando inicia tres servicios:
+Este comando inicia cuatro servicios:
 
 - `database`: MySQL 8.4.
 - `backend`: aplicación Spring Boot.
 - `frontend`: aplicación Angular 20.
+- `swagger-ui`: documentación interactiva de la API REST.
 
 El backend espera a que MySQL supere su comprobación de disponibilidad antes de iniciarse.
 
 El frontend se inicia después del backend.
+
+Swagger UI funciona de forma independiente y carga directamente el contrato `API/openapi.yaml`.
 
 ### 4. Comprobar los contenedores
 
@@ -96,11 +107,18 @@ El frontend se inicia después del backend.
 docker compose ps
 ```
 
-Los tres servicios deben aparecer en ejecución y el servicio `database` debe mostrar el estado `healthy`.
+Los cuatro servicios deben aparecer en ejecución y el servicio `database` debe mostrar el estado `healthy`.
 
-Una vez iniciados, se puede acceder a la aplicación desde el navegador:
+Una vez iniciados, se puede acceder desde el navegador:
 
-[http://localhost:4200](http://localhost:4200)
+- Aplicación web: [http://localhost:4200](http://localhost:4200).
+- Documentación interactiva de la API: [http://localhost:8081](http://localhost:8081).
+
+Para iniciar únicamente Swagger UI:
+
+```bash
+docker compose up -d swagger-ui
+```
 
 ### 5. Consultar los registros
 
@@ -124,6 +142,12 @@ Para consultar únicamente la base de datos:
 
 ```bash
 docker compose logs -f database
+```
+
+Para consultar únicamente Swagger UI:
+
+```bash
+docker compose logs -f swagger-ui
 ```
 
 ### 6. Detener el entorno
@@ -155,6 +179,7 @@ Las variables se definen en `.env.example` y se personalizan mediante `.env`.
 | Angular | [http://localhost:4200](http://localhost:4200) | 4200 |
 | Spring Boot | [http://localhost:8080](http://localhost:8080) | 8080 |
 | MySQL | 127.0.0.1:3307 (configurable mediante `DB_PORT`) | 3306 |
+| Swagger UI | [http://localhost:8081](http://localhost:8081) | 8080 |
 
 Los puertos están publicados únicamente en localhost.
 
@@ -162,23 +187,26 @@ Dentro de Docker, Spring Boot se conecta a MySQL mediante el nombre del servicio
 
 Por tanto, modificar `DB_PORT` no afecta a la comunicación entre los contenedores.
 
-Los tres servicios comparten la red interna creada automáticamente por Docker Compose.
+Los cuatro servicios comparten la red interna creada automáticamente por Docker Compose.
 
 ## Estado del proyecto
 
-Actualmente se dispone de un entorno de desarrollo inicial completamente integrado mediante Docker Compose, con los tres servicios en funcionamiento:
+Actualmente se dispone de un entorno de desarrollo inicial integrado mediante Docker Compose, con los siguientes servicios y avances:
 
 - Frontend Angular 20.
 - Backend Spring Boot.
 - Base de datos MySQL.
+- Swagger UI con el contrato OpenAPI.
 - Conexión entre Spring Boot y MySQL verificada.
 - Acceso al frontend desde el navegador verificado.
+- Diseño del modelo de datos y script SQL de creación.
+- Contrato de interfaz REST definido y documentación interactiva disponible.
 
 El frontend utiliza el servidor de desarrollo de Angular. Esta configuración está destinada al desarrollo local, no a producción.
 
-La comunicación completa entre Angular, Spring Boot y MySQL se validará mediante una prueba de concepto (PoC) en una rama independiente del repositorio.
+La comunicación completa entre Angular, Spring Boot y MySQL se ha validado mediante una prueba de concepto (PoC) en la rama [feat/poc-architecture](https://github.com/vicky-dep/sharebeat/tree/feat/poc-architecture).
 
-Las funcionalidades de autenticación, gestión de usuarios, salas colaborativas y reproducción musical se incorporarán progresivamente durante el desarrollo del MVP.
+Las funcionalidades de autenticación, gestión de usuarios, salas colaborativas y reproducción musical se incorporarán progresivamente durante el desarrollo del MVP, siguiendo el contrato OpenAPI definido.
 
 ## Equipo
 
