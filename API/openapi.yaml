@@ -1,0 +1,1282 @@
+# ShareBeat — Sesión 10: contrato de interfaz REST (Design-First)
+openapi: 3.0.3
+info:
+  title: ShareBeat API REST
+  description: 'Contrato de interfaz RESTful (Design-First) entre el frontend SPA (Angular 20)
+    y el backend (Java 21 / Spring Boot 3.5.7) para la plataforma de radio
+    colaborativa ShareBeat. Cubre autenticación JWT, gestión de usuarios,
+    salas, participantes, referencias musicales de YouTube y SoundCloud,
+    cola compartida, votaciones y reproducción sincronizada mediante WebSockets.
+    Alineado con la especificación de requisitos (DOCS/ERS.md) y el modelo
+    de datos (DB/init.sql).'
+  version: 1.0.0
+  contact:
+    name: Equipo ShareBeat
+    url: https://github.com/vicky-dep/sharebeat
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Backend local (Spring Boot / Docker Compose)
+tags:
+  - name: Autenticación
+    description: Registro e inicio de sesión.
+  - name: Usuarios
+    description: Gestión del perfil del usuario autenticado
+  - name: Salas
+    description: Creación, listado, acceso por invitación y gestión de salas
+  - name: Participantes
+    description: Presencia y miembros de una sala
+  - name: Canciones
+    description: Catálogo de referencias musicales externas (YouTube y SoundCloud)
+  - name: Cola
+    description: Cola compartida de reproducción por sala
+  - name: Votos
+    description: Emisión de votos sobre entradas pendientes.
+  - name: Reproducción
+    description: Estado sincronizado del reproductor por sala
+security:
+  - {BearerAuth: []}
+paths:
+  /auth/register:
+    post:
+      tags: [Autenticación]
+      summary: Registrar usuario
+      operationId: register
+      description: Registra correo único y nombre visible obligatorio. Normaliza el correo, valida contraseña (8 caracteres y máximo 72
+        bytes UTF-8) y almacena BCrypt con coste >= 10. Devuelve JWT de 3600 segundos.
+      x-requisitos: [RF-01]
+      x-acceso: Público
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/RegisterRequestDTO'}}
+      responses:
+        '201':
+          description: Usuario creado y token emitido.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/AuthResponseDTO'}}
+          headers:
+            Location:
+              description: URI del recurso creado.
+              schema: {type: string, example: /api/v1/usuarios/me}
+        '400': {$ref: '#/components/responses/BadRequestError'}
+        '409':
+          description: 'DUPLICATE_EMAIL: El correo ya está registrado.'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+              examples:
+                DUPLICATE_EMAIL:
+                  value:
+                    timestamp: '2026-12-19T10:30:00Z'
+                    status: 409
+                    error: Conflict
+                    code: DUPLICATE_EMAIL
+                    message: El correo ya está registrado.
+                    path: /api/v1/auth/register
+                    details: []
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+  /auth/login:
+    post:
+      tags: [Autenticación]
+      summary: Iniciar sesión
+      operationId: login
+      description: Autentica correo y contraseña. Devuelve JWT de 3600 segundos; las cuentas eliminadas no pueden autenticarse. No distingue
+        correo inexistente de contraseña incorrecta.
+      x-requisitos: [RF-02]
+      x-acceso: Público
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/LoginRequestDTO'}}
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/AuthResponseDTO'}}
+        '400': {$ref: '#/components/responses/BadRequestError'}
+        '401':
+          description: 'AUTH_INVALID_CREDENTIALS: Credenciales incorrectas.'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+              examples:
+                AUTH_INVALID_CREDENTIALS:
+                  value:
+                    timestamp: '2026-12-19T10:30:00Z'
+                    status: 401
+                    error: Unauthorized
+                    code: AUTH_INVALID_CREDENTIALS
+                    message: Credenciales incorrectas.
+                    path: /api/v1/auth/login
+                    details: []
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+  /usuarios/me:
+    get:
+      tags: [Usuarios]
+      summary: Consultar perfil
+      operationId: getMe
+      description: Devuelve exclusivamente el perfil propio.
+      x-requisitos: [RF-04]
+      x-acceso: Autenticado
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/UsuarioResponseDTO'}}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+    patch:
+      tags: [Usuarios]
+      summary: Modificar perfil
+      operationId: updateMe
+      description: Modifica únicamente el nombre visible del usuario autenticado, tras validación y eliminación de espacios exteriores.
+      x-requisitos: [RF-04]
+      x-acceso: Autenticado
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/UpdateUsuarioRequestDTO'}}
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UsuarioResponseDTO'}
+              example:
+                idUsuario: 1
+                email: vicky@example.com
+                nombreUsuario: VickyDJ
+                fechaCreacion: '2026-12-19T09:00:00Z'
+                fechaActualizacion: '2026-12-19T09:10:00Z'
+        '400': {$ref: '#/components/responses/BadRequestError'}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+    delete:
+      tags: [Usuarios]
+      summary: Eliminar cuenta
+      operationId: deleteMe
+      description: Tras confirmación expresa en la interfaz, elimina físicamente la cuenta, salas propias, participaciones y votos. Las
+        aportaciones en salas ajenas quedan sin autor. Recalcula y difunde las colas afectadas; invalida tokens posteriores, cierra conexiones
+        y avisa del cierre de salas eliminadas.
+      x-requisitos: [RF-05]
+      x-acceso: Autenticado
+      responses:
+        '204':
+          description: Cuenta eliminada. Sin cuerpo.
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+  /salas:
+    get:
+      tags: [Salas]
+      summary: Listar salas
+      operationId: listRooms
+      description: Lista salas públicas y privadas en las que el usuario ya participa o es creador. Filtros combinables. No devuelve códigos
+        de invitación. Una página fuera de rango devuelve items vacío; total corresponde a los filtros.
+      x-requisitos: [RF-06, RF-07, RF-08]
+      x-acceso: Autenticado
+      parameters:
+        - {$ref: '#/components/parameters/PageParam'}
+        - {$ref: '#/components/parameters/LimitParam'}
+        - {$ref: '#/components/parameters/SalaSortParam'}
+        - name: privacidad
+          in: query
+          required: false
+          description: Filtrar por privacidad.
+          schema: {type: string, example: PUBLICA, enum: [PUBLICA, PRIVADA]}
+        - name: q
+          in: query
+          required: false
+          description: Nombre de sala (búsqueda parcial).
+          schema: {type: string, example: Indie, minLength: 1, maxLength: 120}
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/SalaPageResponseDTO'}}
+        '400': {$ref: '#/components/responses/BadRequestError'}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+    post:
+      tags: [Salas]
+      summary: Crear sala
+      operationId: createRoom
+      description: En una transacción crea la sala con código único, asocia al creador como participante administrador e inicializa el
+        reproductor DETENIDO (entrada null, posición 0). Privacidad PUBLICA por defecto.
+      x-requisitos: [RF-06, RF-08]
+      x-acceso: Autenticado
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/CreateSalaRequestDTO'}}
+      responses:
+        '201':
+          description: Sala creada.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/SalaResponseDTO'}}
+          headers:
+            Location:
+              description: URI del recurso creado.
+              schema: {type: string, example: /api/v1/salas/10}
+        '400': {$ref: '#/components/responses/BadRequestError'}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+  /participaciones:
+    post:
+      tags: [Participantes]
+      summary: Crear participación
+      operationId: joinRoom
+      description: Acepta exactamente idSala o codigoInvitacion. El id permite acceso a una sala pública o a una privada si ya se pertenece
+        a ella. Un código válido concede acceso a la sala correspondiente. El servidor obtiene el usuario del JWT. Devuelve el detalle
+        permitido de la sala; si ya pertenece, conserva la participación existente. conectado solo cambia al establecerse la conexión
+        WebSocket.
+      x-requisitos: [RF-07, RF-09]
+      x-acceso: Autenticado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JoinSalaRequestDTO'}
+            examples:
+              porCodigo:
+                value:
+                  codigoInvitacion: SB-9F4K2A
+              porId:
+                value:
+                  idSala: 10
+      responses:
+        '201':
+          description: Participación creada.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalaResponseDTO'}
+              example:
+                idSala: 10
+                idCreador: 1
+                nombre: Indie Synth Session
+                privacidad: PUBLICA
+                fechaCreacion: '2026-12-19T09:15:00Z'
+        '200':
+          description: Participación existente.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalaResponseDTO'}
+              example:
+                idSala: 10
+                idCreador: 1
+                nombre: Indie Synth Session
+                privacidad: PUBLICA
+                fechaCreacion: '2026-12-19T09:15:00Z'
+        '400': {$ref: '#/components/responses/BadRequestError'}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '403': {$ref: '#/components/responses/ForbiddenError'}
+        '404': {$ref: '#/components/responses/NotFoundError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+  /salas/{idSala}:
+    get:
+      tags: [Salas]
+      summary: Consultar sala
+      operationId: getRoom
+      description: Permite consultar salas públicas o privadas a sus miembros y creador. No crea una participación. Solo el creador recibe
+        codigoInvitacion.
+      x-requisitos: [RF-06, RF-07, RF-08]
+      x-acceso: Autenticado con acceso a sala
+      parameters:
+        - {$ref: '#/components/parameters/IdSalaParam'}
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalaResponseDTO'}
+              example:
+                idSala: 10
+                idCreador: 1
+                nombre: Indie Synth Session
+                privacidad: PUBLICA
+                fechaCreacion: '2026-12-19T09:15:00Z'
+        '400': {$ref: '#/components/responses/BadRequestError'}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '403': {$ref: '#/components/responses/ForbiddenError'}
+        '404': {$ref: '#/components/responses/NotFoundError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+    patch:
+      tags: [Salas]
+      summary: Modificar sala
+      operationId: updateRoom
+      description: Solo el creador puede modificar nombre y/o privacidad. Requiere al menos un campo. Si pasa a privada, los miembros
+        existentes conservan acceso y no se cambia el código.
+      x-requisitos: [RF-08]
+      x-acceso: Creador
+      parameters:
+        - {$ref: '#/components/parameters/IdSalaParam'}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/UpdateSalaRequestDTO'}}
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalaResponseDTO'}
+              example:
+                idSala: 10
+                idCreador: 1
+                nombre: Indie Synth Session (Viernes)
+                privacidad: PRIVADA
+                fechaCreacion: '2026-12-19T09:15:00Z'
+                codigoInvitacion: SB-9F4K2A
+        '400': {$ref: '#/components/responses/BadRequestError'}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '403': {$ref: '#/components/responses/ForbiddenError'}
+        '404': {$ref: '#/components/responses/NotFoundError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+    delete:
+      tags: [Salas]
+      summary: Eliminar sala
+      operationId: deleteRoom
+      description: Solo el creador, previa confirmación en interfaz. Elimina las relaciones dependientes mediante cascada, difunde ROOM_DELETED
+        y cancela el acceso a la sala.
+      x-requisitos: [RF-06]
+      x-acceso: Creador
+      parameters:
+        - {$ref: '#/components/parameters/IdSalaParam'}
+      responses:
+        '204':
+          description: Sala eliminada. Sin cuerpo.
+        '400': {$ref: '#/components/responses/BadRequestError'}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '403': {$ref: '#/components/responses/ForbiddenError'}
+        '404': {$ref: '#/components/responses/NotFoundError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+  /salas/{idSala}/participantes:
+    get:
+      tags: [Participantes]
+      summary: Consultar participantes
+      operationId: listParticipants
+      description: Solo miembros o creador. Lista completa sin paginación (orden por fechaUnion e idParticipacion ascendentes); conectado=true
+        filtra los presentes. conectado refleja suscripciones WebSocket autenticadas, no solo el acceso REST. Varias conexiones del mismo
+        usuario cuentan como un participante.
+      x-requisitos: [RF-09]
+      x-acceso: Participante / creador
+      parameters:
+        - {$ref: '#/components/parameters/IdSalaParam'}
+        - name: conectado
+          in: query
+          required: false
+          description: Filtrar por estado de conexión; omitir para mostrar todos.
+          schema: {type: boolean, example: true}
+      responses:
+        '200':
+          description: Listado correcto.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ParticipanteSalaResponseDTO'}
+        '400': {$ref: '#/components/responses/BadRequestError'}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '403': {$ref: '#/components/responses/ForbiddenError'}
+        '404': {$ref: '#/components/responses/NotFoundError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+  /salas/{idSala}/validaciones-musicales:
+    post:
+      tags: [Canciones]
+      summary: Validar referencia musical
+      operationId: validateTrack
+      description: Solo miembros. Recibe URL de YouTube o SoundCloud; identifica proveedor e ID externo, obtiene metadatos mediante mecanismos
+        oficiales y comprueba disponibilidad. No descarga audio ni persiste la referencia. No realiza peticiones arbitrarias a URLs suministradas.
+        Los datos no disponibles son null.
+      x-requisitos: [RF-10]
+      x-acceso: Participante / creador
+      parameters:
+        - {$ref: '#/components/parameters/IdSalaParam'}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/ValidarCancionRequestDTO'}}
+      responses:
+        '200':
+          description: Validación completada; sin recurso persistente.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/CancionValidadaResponseDTO'}}
+        '400': {$ref: '#/components/responses/MusicBadRequestError'}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '403': {$ref: '#/components/responses/ForbiddenError'}
+        '404': {$ref: '#/components/responses/MusicNotFoundError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        '503': {$ref: '#/components/responses/ProviderUnavailableError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+  /canciones:
+    get:
+      tags: [Canciones]
+      summary: Listar referencias musicales
+      operationId: listTracks
+      description: Consulta referencias previamente registradas, no un buscador externo. No devuelve datos de usuarios, votos ni salas.
+        Filtra por proveedor y título parcial; la disponibilidad actual se comprueba al validar o añadir.
+      x-requisitos: [RF-10]
+      x-acceso: Autenticado
+      parameters:
+        - {$ref: '#/components/parameters/PageParam'}
+        - {$ref: '#/components/parameters/LimitParam'}
+        - {$ref: '#/components/parameters/CancionSortParam'}
+        - name: proveedor
+          in: query
+          required: false
+          description: Proveedor musical.
+          schema: {type: string, example: YOUTUBE, enum: [YOUTUBE, SOUNDCLOUD]}
+        - name: q
+          in: query
+          required: false
+          description: Título parcial.
+          schema: {type: string, example: Never, minLength: 1, maxLength: 255}
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/CancionPageResponseDTO'}}
+        '400': {$ref: '#/components/responses/BadRequestError'}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+  /salas/{idSala}/cola:
+    get:
+      tags: [Cola]
+      summary: Consultar cola compartida
+      operationId: listQueue
+      description: 'Solo miembros. Por defecto devuelve la cola activa (REPRODUCIENDO y PENDIENTE); estado permite consultar también REPRODUCIDA.
+        Sin paginación ni sort: orden de reproducción, entrada actual primero, pendientes por ordenCola ascendente y desempate por idEntrada.
+        Las entradas reproducidas filtradas se ordenan por fechaAnadida e idEntrada. Incluye votadoPorMi solo en respuesta REST personalizada.'
+      x-requisitos: [RF-11, RF-12, RF-14]
+      x-acceso: Participante / creador
+      parameters:
+        - {$ref: '#/components/parameters/IdSalaParam'}
+        - name: estado
+          in: query
+          required: false
+          description: Filtra por estado; omitido devuelve cola activa.
+          schema: {type: string, example: PENDIENTE, enum: [PENDIENTE, REPRODUCIENDO, REPRODUCIDA]}
+      responses:
+        '200':
+          description: Listado correcto.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/EntradaColaResponseDTO'}
+        '400': {$ref: '#/components/responses/BadRequestError'}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '403': {$ref: '#/components/responses/ForbiddenError'}
+        '404': {$ref: '#/components/responses/NotFoundError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+    post:
+      tags: [Cola]
+      summary: Añadir canción a la cola
+      operationId: addTrack
+      description: Solo miembros. Revalida URL y disponibilidad, reutiliza o registra referencia por proveedor e idExterno, y añade una
+        entrada PENDIENTE. Bloquea la sala y serializa las modificaciones en una transacción; rechaza duplicado PENDIENTE o REPRODUCIENDO
+        en la misma sala, permite volver a añadir REPRODUCIDA. Ordena pendientes por votos descendentes, fecha e id ascendentes. Publica
+        QUEUE_UPDATED tras confirmar.
+      x-requisitos: [RF-10, RF-11, RF-12]
+      x-acceso: Participante / creador
+      parameters:
+        - {$ref: '#/components/parameters/IdSalaParam'}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/AddEntradaColaRequestDTO'}}
+      responses:
+        '201':
+          description: Entrada creada.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EntradaColaResponseDTO'}
+              example:
+                idEntrada: 101
+                idSala: 10
+                idAnadidoPor: 2
+                nombreAnadidoPor: Alex
+                ordenCola: 1
+                estadoEntrada: PENDIENTE
+                fechaAnadida: '2026-12-19T09:40:00Z'
+                votosCount: 0
+                cancion:
+                  proveedor: YOUTUBE
+                  idExterno: dQw4w9WgXcQ
+                  titulo: Never Gonna Give You Up
+                  artistaOCanal: Rick Astley
+                  duracionSegundos: 213
+                  urlOrigen: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+                  urlMiniatura: https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg
+                  idCancion: 25
+                  fechaRegistro: '2026-12-19T09:25:00Z'
+                votadoPorMi: false
+        '400': {$ref: '#/components/responses/MusicBadRequestError'}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '403': {$ref: '#/components/responses/ForbiddenError'}
+        '404': {$ref: '#/components/responses/MusicNotFoundError'}
+        '409':
+          description: 'DUPLICATE_ACTIVE_TRACK: La canción ya está en la cola activa.'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+              examples:
+                DUPLICATE_ACTIVE_TRACK:
+                  value:
+                    timestamp: '2026-12-19T10:30:00Z'
+                    status: 409
+                    error: Conflict
+                    code: DUPLICATE_ACTIVE_TRACK
+                    message: La canción ya está en la cola activa.
+                    path: /api/v1/salas/10/cola
+                    details: []
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        '503': {$ref: '#/components/responses/ProviderUnavailableError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+  /entradas-cola/{idEntrada}/votos:
+    post:
+      tags: [Votos]
+      summary: Votar canción pendiente
+      operationId: voteTrack
+      description: 'No requiere cuerpo: identifica usuario mediante JWT y deriva sala a partir de la entrada. Solo miembros, incluido
+        el creador. Un voto por usuario y entrada PENDIENTE, sin retirada en el MVP. Registra el voto y recalcula orden en una transacción,
+        por votos descendentes, fechaAnadida e idEntrada ascendentes. No interrumpe la entrada actual. Publica QUEUE_UPDATED tras confirmar.'
+      x-requisitos: [RF-12, RF-14]
+      x-acceso: Participante / creador
+      parameters:
+        - {$ref: '#/components/parameters/IdEntradaParam'}
+      responses:
+        '201':
+          description: Voto registrado.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/VotoResponseDTO'}}
+        '400': {$ref: '#/components/responses/BadRequestError'}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '403': {$ref: '#/components/responses/ForbiddenError'}
+        '404': {$ref: '#/components/responses/NotFoundError'}
+        '409':
+          description: 'DUPLICATE_VOTE: Ya has votado esta entrada.; TRACK_NOT_PENDING: La entrada ya no está pendiente.'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+              examples:
+                DUPLICATE_VOTE:
+                  value:
+                    timestamp: '2026-12-19T10:30:00Z'
+                    status: 409
+                    error: Conflict
+                    code: DUPLICATE_VOTE
+                    message: Ya has votado esta entrada.
+                    path: /api/v1/entradas-cola/101/votos
+                    details: []
+                TRACK_NOT_PENDING:
+                  value:
+                    timestamp: '2026-12-19T10:30:00Z'
+                    status: 409
+                    error: Conflict
+                    code: TRACK_NOT_PENDING
+                    message: La entrada ya no está pendiente.
+                    path: /api/v1/entradas-cola/101/votos
+                    details: []
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+  /salas/{idSala}/estado-reproduccion:
+    get:
+      tags: [Reproducción]
+      summary: Consultar estado de reproducción
+      operationId: getPlayback
+      description: Solo miembros. Recupera la entrada actual, estado, posición de referencia y marca temporal UTC para sincronizar clientes
+        y reconexiones. Para DETENIDO los valores son null y 0.
+      x-requisitos: [RF-13]
+      x-acceso: Participante / creador
+      parameters:
+        - {$ref: '#/components/parameters/IdSalaParam'}
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/EstadoReproduccionResponseDTO'}}
+        '400': {$ref: '#/components/responses/BadRequestError'}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '403': {$ref: '#/components/responses/ForbiddenError'}
+        '404': {$ref: '#/components/responses/NotFoundError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+    put:
+      tags: [Reproducción]
+      summary: Actualizar estado del reproductor
+      operationId: updatePlayback
+      description: Solo el creador. Reemplaza el estado de referencia completo. Comprueba pertenencia de la entrada a la sala, posición
+        válida y transición. PAUSADO conserva entrada y posición; una entrada pausada sigue REPRODUCIENDO en la cola. Al avanzar, se marca
+        anterior REPRODUCIDA y se toma la primera PENDIENTE según orden vigente; si la cola acaba, DETENIDO, null y 0. El cliente del
+        creador comunica el fin de pista. No permite saltar arbitrariamente el orden; repetir el mismo estado no avanza dos veces. Actualiza
+        entrada, estados, posición y marca temporal del servidor en una transacción, emite PLAYBACK_UPDATED y QUEUE_UPDATED si cambia
+        la cola.
+      x-requisitos: [RF-12, RF-13]
+      x-acceso: Creador
+      parameters:
+        - {$ref: '#/components/parameters/IdSalaParam'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateEstadoReproduccionDTO'}
+            examples:
+              reproduciendo:
+                value:
+                  idEntradaActual: 101
+                  estadoReproductor: REPRODUCIENDO
+                  posicionMs: 42500
+              pausado:
+                value:
+                  idEntradaActual: 101
+                  estadoReproductor: PAUSADO
+                  posicionMs: 42500
+              detenido:
+                value:
+                  idEntradaActual: null
+                  estadoReproductor: DETENIDO
+                  posicionMs: 0
+      responses:
+        '200':
+          description: Operación completada.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/EstadoReproduccionResponseDTO'}}
+        '400': {$ref: '#/components/responses/BadRequestError'}
+        '401': {$ref: '#/components/responses/UnauthorizedError'}
+        '403': {$ref: '#/components/responses/ForbiddenError'}
+        '404': {$ref: '#/components/responses/NotFoundError'}
+        '409':
+          description: 'INVALID_PLAYBACK_TRANSITION: El cambio de reproducción no está permitido.'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+              examples:
+                INVALID_PLAYBACK_TRANSITION:
+                  value:
+                    timestamp: '2026-12-19T10:30:00Z'
+                    status: 409
+                    error: Conflict
+                    code: INVALID_PLAYBACK_TRANSITION
+                    message: El cambio de reproducción no está permitido.
+                    path: /api/v1/salas/10/estado-reproduccion
+                    details: []
+        '500': {$ref: '#/components/responses/InternalServerError'}
+        default: {$ref: '#/components/responses/UnexpectedError'}
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 'JWT obtenido en /auth/register o /auth/login. Enviar Authorization: Bearer <token>. Validar firma, expiración e identidad
+        de cuenta existente en cada solicitud protegida.'
+  parameters:
+    IdSalaParam:
+      name: idSala
+      in: path
+      required: true
+      description: Identificador de sala.
+      schema: {type: integer, example: 10, format: int64, minimum: 1, maximum: 9223372036854775807}
+    IdEntradaParam:
+      name: idEntrada
+      in: path
+      required: true
+      description: Identificador de entrada de cola; su sala se obtiene en el servidor.
+      schema: {type: integer, example: 101, format: int64, minimum: 1, maximum: 9223372036854775807}
+    PageParam:
+      name: page
+      in: query
+      required: false
+      description: Número de página, base 1.
+      schema: {type: integer, example: 1, minimum: 1, default: 1}
+    LimitParam:
+      name: limit
+      in: query
+      required: false
+      description: Elementos por página.
+      schema: {type: integer, example: 10, minimum: 1, maximum: 50, default: 10}
+    SalaSortParam:
+      name: sort
+      in: query
+      required: false
+      description: Un campo; prefijo - para descendente. Desempate por idSala ascendente.
+      schema: {type: string, example: -fechaCreacion, enum: [nombre, -nombre, fechaCreacion, -fechaCreacion], default: -fechaCreacion}
+    CancionSortParam:
+      name: sort
+      in: query
+      required: false
+      description: Un campo; prefijo - para descendente. Desempate por idCancion ascendente.
+      schema: {type: string, example: titulo, enum: [titulo, -titulo, fechaRegistro, -fechaRegistro], default: titulo}
+  responses:
+    UnauthorizedError:
+      description: 'AUTH_TOKEN_MISSING: Falta el token de autenticación.; AUTH_TOKEN_INVALID: El token no es válido o la cuenta no existe.;
+        AUTH_TOKEN_EXPIRED: El token ha caducado. El campo path contiene la ruta real de la petición.'
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          examples:
+            AUTH_TOKEN_MISSING:
+              summary: AUTH_TOKEN_MISSING (ejemplo ilustrativo para /api/v1/salas/10)
+              value:
+                timestamp: '2026-12-19T10:30:00Z'
+                status: 401
+                error: Unauthorized
+                code: AUTH_TOKEN_MISSING
+                message: Falta el token de autenticación.
+                path: /api/v1/salas/10
+                details: []
+            AUTH_TOKEN_INVALID:
+              summary: AUTH_TOKEN_INVALID (ejemplo ilustrativo para /api/v1/salas/10)
+              value:
+                timestamp: '2026-12-19T10:30:00Z'
+                status: 401
+                error: Unauthorized
+                code: AUTH_TOKEN_INVALID
+                message: El token no es válido o la cuenta no existe.
+                path: /api/v1/salas/10
+                details: []
+            AUTH_TOKEN_EXPIRED:
+              summary: AUTH_TOKEN_EXPIRED (ejemplo ilustrativo para /api/v1/salas/10)
+              value:
+                timestamp: '2026-12-19T10:30:00Z'
+                status: 401
+                error: Unauthorized
+                code: AUTH_TOKEN_EXPIRED
+                message: El token ha caducado.
+                path: /api/v1/salas/10
+                details: []
+      headers:
+        WWW-Authenticate:
+          description: Desafío de autenticación para solicitudes con token.
+          schema: {type: string, example: Bearer}
+    ForbiddenError:
+      description: 'ACCESS_DENIED: No tienes permiso para acceder a este recurso. El campo path contiene la ruta real de la petición.'
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          examples:
+            ACCESS_DENIED:
+              summary: ACCESS_DENIED (ejemplo ilustrativo para /api/v1/salas/10)
+              value:
+                timestamp: '2026-12-19T10:30:00Z'
+                status: 403
+                error: Forbidden
+                code: ACCESS_DENIED
+                message: No tienes permiso para acceder a este recurso.
+                path: /api/v1/salas/10
+                details: []
+    NotFoundError:
+      description: 'RESOURCE_NOT_FOUND: No existe el recurso solicitado. El campo path contiene la ruta real de la petición.'
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          examples:
+            RESOURCE_NOT_FOUND:
+              summary: RESOURCE_NOT_FOUND (ejemplo ilustrativo para /api/v1/salas/10)
+              value:
+                timestamp: '2026-12-19T10:30:00Z'
+                status: 404
+                error: Not Found
+                code: RESOURCE_NOT_FOUND
+                message: No existe el recurso solicitado.
+                path: /api/v1/salas/10
+                details: []
+    InternalServerError:
+      description: 'INTERNAL_ERROR: No se ha podido completar la operación. El campo path contiene la ruta real de la petición.'
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          examples:
+            INTERNAL_ERROR:
+              summary: INTERNAL_ERROR (ejemplo ilustrativo para /api/v1/salas/10)
+              value:
+                timestamp: '2026-12-19T10:30:00Z'
+                status: 500
+                error: Internal Server Error
+                code: INTERNAL_ERROR
+                message: No se ha podido completar la operación.
+                path: /api/v1/salas/10
+                details: []
+    BadRequestError:
+      description: 'VALIDATION_ERROR: Los datos enviados contienen errores de validación. El campo path contiene la ruta real de la petición.'
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          examples:
+            VALIDATION_ERROR:
+              summary: VALIDATION_ERROR (ejemplo ilustrativo para /api/v1/salas/10)
+              value:
+                timestamp: '2026-12-19T10:30:00Z'
+                status: 400
+                error: Bad Request
+                code: VALIDATION_ERROR
+                message: Los datos enviados contienen errores de validación.
+                path: /api/v1/salas/10
+                details:
+                  - field: request
+                    issue: Comprueba el formato y los campos requeridos.
+    UnexpectedError:
+      description: Otro error HTTP 4xx o 5xx. El status corresponde al error real; code HTTP_ERROR para errores no catalogados.
+      content:
+        application/json: 
+        schema: {$ref: '#/components/schemas/ErrorResponse'}
+        example:
+            timestamp: '2026-12-19T10:30:00Z'
+            status: 415
+            error: Unsupported Media Type
+            code: HTTP_ERROR
+            message: El formato del contenido enviado no está admitido.
+            path: /api/v1/auth/login
+            details: []
+    MusicBadRequestError:
+      description: 'VALIDATION_ERROR: Los datos enviados contienen errores de validación.; UNSUPPORTED_PROVIDER: El proveedor musical
+        no está admitido. El campo path indica la ruta de la petición real.'
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          examples:
+            VALIDATION_ERROR:
+              value:
+                timestamp: '2026-12-19T10:30:00Z'
+                status: 400
+                error: Bad Request
+                code: VALIDATION_ERROR
+                message: Los datos enviados contienen errores de validación.
+                path: /api/v1/salas/10/validaciones-musicales
+                details:
+                  - field: request
+                    issue: Comprueba el formato y los campos requeridos.
+              summary: VALIDATION_ERROR (ejemplo de validación musical)
+            UNSUPPORTED_PROVIDER:
+              value:
+                timestamp: '2026-12-19T10:30:00Z'
+                status: 400
+                error: Bad Request
+                code: UNSUPPORTED_PROVIDER
+                message: El proveedor musical no está admitido.
+                path: /api/v1/salas/10/validaciones-musicales
+                details: []
+              summary: UNSUPPORTED_PROVIDER (ejemplo de validación musical)
+    MusicNotFoundError:
+      description: 'RESOURCE_NOT_FOUND: No existe el recurso solicitado.; TRACK_NOT_AVAILABLE: El contenido musical no está disponible.
+        El campo path indica la ruta de la petición real.'
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          examples:
+            RESOURCE_NOT_FOUND:
+              value:
+                timestamp: '2026-12-19T10:30:00Z'
+                status: 404
+                error: Not Found
+                code: RESOURCE_NOT_FOUND
+                message: No existe el recurso solicitado.
+                path: /api/v1/salas/10/validaciones-musicales
+                details: []
+              summary: RESOURCE_NOT_FOUND (ejemplo de validación musical)
+            TRACK_NOT_AVAILABLE:
+              value:
+                timestamp: '2026-12-19T10:30:00Z'
+                status: 404
+                error: Not Found
+                code: TRACK_NOT_AVAILABLE
+                message: El contenido musical no está disponible.
+                path: /api/v1/salas/10/validaciones-musicales
+                details: []
+              summary: TRACK_NOT_AVAILABLE (ejemplo de validación musical)
+    ProviderUnavailableError:
+      description: 'PROVIDER_UNAVAILABLE: El proveedor musical está temporalmente indisponible. El campo path indica la ruta de la petición
+        real.'
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+          examples:
+            PROVIDER_UNAVAILABLE:
+              value:
+                timestamp: '2026-12-19T10:30:00Z'
+                status: 503
+                error: Service Unavailable
+                code: PROVIDER_UNAVAILABLE
+                message: El proveedor musical está temporalmente indisponible.
+                path: /api/v1/salas/10/validaciones-musicales
+                details: []
+              summary: PROVIDER_UNAVAILABLE (ejemplo de validación musical)
+  schemas:
+    RegisterRequestDTO:
+      type: object
+      properties:
+        email: {type: string, example: vicky@example.com, format: email, maxLength: 255}
+        nombreUsuario: {type: string, example: Vicky, minLength: 2, maxLength: 80, description: 'Nombre visible, entre 2 y 80 caracteres
+            tras eliminar espacios exteriores.'}
+        password:
+          type: string
+          example: EjemploClave123!
+          format: password
+          minLength: 8
+          maxLength: 72
+          writeOnly: true
+          description: Mínimo 8 caracteres y máximo 72 bytes UTF-8. El backend comprueba los bytes y almacena únicamente el hash BCrypt.
+      required: [email, nombreUsuario, password]
+      additionalProperties: false
+    LoginRequestDTO:
+      type: object
+      properties:
+        email: {type: string, example: vicky@example.com, format: email, maxLength: 255}
+        password:
+          type: string
+          example: EjemploClave123!
+          format: password
+          minLength: 1
+          maxLength: 72
+          writeOnly: true
+          description: Contraseña de la cuenta; máximo 72 bytes UTF-8.
+      required: [email, password]
+      additionalProperties: false
+    UsuarioResponseDTO:
+      type: object
+      properties:
+        idUsuario: {type: integer, example: 1, format: int64, minimum: 1, maximum: 9223372036854775807}
+        email: {type: string, example: vicky@example.com, format: email, maxLength: 255}
+        nombreUsuario: {type: string, example: Vicky, minLength: 2, maxLength: 80, description: 'Nombre visible, entre 2 y 80 caracteres
+            tras eliminar espacios exteriores.'}
+        fechaCreacion: {type: string, example: '2026-12-19T09:00:00Z', format: date-time}
+        fechaActualizacion: {type: string, example: '2026-12-19T09:10:00Z', format: date-time, nullable: true}
+      required: [idUsuario, email, nombreUsuario, fechaCreacion, fechaActualizacion]
+    AuthResponseDTO:
+      type: object
+      properties:
+        token: {type: string, example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig, description: 'JWT ilustrativo, no válido para
+            autenticación.'}
+        tokenType: {type: string, example: Bearer, enum: [Bearer]}
+        expiresInSeconds: {type: integer, example: 3600, enum: [3600]}
+        usuario: {$ref: '#/components/schemas/UsuarioResponseDTO'}
+      required: [token, tokenType, expiresInSeconds, usuario]
+    UpdateUsuarioRequestDTO:
+      type: object
+      properties:
+        nombreUsuario: {type: string, example: VickyDJ, minLength: 2, maxLength: 80, description: Nombre visible; se valida tras trim.}
+      required: [nombreUsuario]
+      additionalProperties: false
+    CreateSalaRequestDTO:
+      type: object
+      properties:
+        nombre: {type: string, example: Indie Synth Session, minLength: 1, maxLength: 120, description: Nombre no vacío tras eliminar
+            espacios exteriores.}
+        privacidad: {type: string, example: PUBLICA, enum: [PUBLICA, PRIVADA], default: PUBLICA}
+      required: [nombre]
+      additionalProperties: false
+    UpdateSalaRequestDTO:
+      type: object
+      properties:
+        nombre: {type: string, example: Indie Synth Session (Viernes), minLength: 1, maxLength: 120, description: Nombre no vacío tras
+            eliminar espacios exteriores.}
+        privacidad: {type: string, example: PRIVADA, enum: [PUBLICA, PRIVADA]}
+      additionalProperties: false
+      minProperties: 1
+    JoinSalaRequestDTO:
+      oneOf:
+        - type: object
+          properties:
+            idSala: {type: integer, example: 10, format: int64, minimum: 1, maximum: 9223372036854775807}
+          required: [idSala]
+          additionalProperties: false
+        - type: object
+          properties:
+            codigoInvitacion: {type: string, example: SB-9F4K2A, minLength: 1, maxLength: 64, description: Código único de invitación;
+                tratar como dato de acceso.}
+          required: [codigoInvitacion]
+          additionalProperties: false
+      description: Enviar exactamente idSala o codigoInvitacion. El enlace de invitación se interpreta en el cliente para extraer el código.
+      example:
+        codigoInvitacion: SB-9F4K2A
+    SalaResumenResponseDTO:
+      type: object
+      properties:
+        idSala: {type: integer, example: 10, format: int64, minimum: 1, maximum: 9223372036854775807}
+        idCreador: {type: integer, example: 1, format: int64, minimum: 1, maximum: 9223372036854775807}
+        nombre: {type: string, example: Indie Synth Session, minLength: 1, maxLength: 120, description: Nombre no vacío tras eliminar
+            espacios exteriores.}
+        privacidad: {type: string, example: PUBLICA, enum: [PUBLICA, PRIVADA]}
+        fechaCreacion: {type: string, example: '2026-12-19T09:15:00Z', format: date-time}
+      required: [idSala, idCreador, nombre, privacidad, fechaCreacion]
+    SalaResponseDTO:
+      type: object
+      properties:
+        idSala: {type: integer, example: 10, format: int64, minimum: 1, maximum: 9223372036854775807}
+        idCreador: {type: integer, example: 1, format: int64, minimum: 1, maximum: 9223372036854775807}
+        nombre: {type: string, example: Indie Synth Session, minLength: 1, maxLength: 120, description: Nombre no vacío tras eliminar
+            espacios exteriores.}
+        privacidad: {type: string, example: PUBLICA, enum: [PUBLICA, PRIVADA]}
+        fechaCreacion: {type: string, example: '2026-12-19T09:15:00Z', format: date-time}
+        codigoInvitacion: {type: string, example: SB-9F4K2A, minLength: 1, maxLength: 64, description: Se incluye exclusivamente cuando
+            el solicitante es el creador.}
+      required: [idSala, idCreador, nombre, privacidad, fechaCreacion]
+      description: Detalle de sala. codigoInvitacion se omite para cualquier usuario distinto del creador.
+    ParticipanteSalaResponseDTO:
+      type: object
+      properties:
+        idParticipacion: {type: integer, example: 5, format: int64, minimum: 1, maximum: 9223372036854775807}
+        idSala: {type: integer, example: 10, format: int64, minimum: 1, maximum: 9223372036854775807}
+        idUsuario: {type: integer, example: 2, format: int64, minimum: 1, maximum: 9223372036854775807}
+        nombreUsuario: {type: string, example: Alex, minLength: 2, maxLength: 80, description: 'Nombre visible, entre 2 y 80 caracteres
+            tras eliminar espacios exteriores.'}
+        conectado: {type: boolean, example: true}
+        fechaUnion: {type: string, example: '2026-12-19T09:20:00Z', format: date-time}
+        esAdministrador: {type: boolean, example: false, description: Calculado comparando con idCreador. No es un rol global.}
+      required: [idParticipacion, idSala, idUsuario, nombreUsuario, conectado, fechaUnion, esAdministrador]
+    ValidarCancionRequestDTO:
+      type: object
+      properties:
+        urlOrigen:
+          type: string
+          example: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+          format: uri
+          maxLength: 500
+          pattern: ^https://
+          description: URL HTTPS de YouTube o SoundCloud. Se valida el proveedor y el contenido en servidor.
+      required: [urlOrigen]
+      additionalProperties: false
+    CancionValidadaResponseDTO:
+      type: object
+      properties:
+        proveedor: {type: string, example: YOUTUBE, enum: [YOUTUBE, SOUNDCLOUD]}
+        idExterno: {type: string, example: dQw4w9WgXcQ, minLength: 1, maxLength: 128}
+        titulo: {type: string, example: Never Gonna Give You Up, minLength: 1, maxLength: 255}
+        artistaOCanal: {type: string, example: Rick Astley, nullable: true, maxLength: 255}
+        duracionSegundos: {type: integer, example: 213, format: int64, minimum: 0, maximum: 4294967295, nullable: true}
+        urlOrigen:
+          type: string
+          example: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+          format: uri
+          maxLength: 500
+          pattern: ^https://
+          description: URL HTTPS de YouTube o SoundCloud. Se valida el proveedor y el contenido en servidor.
+        urlMiniatura: {type: string, example: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg', format: uri, nullable: true, maxLength: 500}
+      required: [proveedor, idExterno, titulo, artistaOCanal, duracionSegundos, urlOrigen, urlMiniatura]
+      description: Metadatos ilustrativos devueltos por el proveedor. Los campos desconocidos se devuelven como null. No implica persistencia
+        ni garantiza reproducción futura.
+    CancionReferenciaResponseDTO:
+      allOf:
+        - {$ref: '#/components/schemas/CancionValidadaResponseDTO'}
+        - type: object
+          properties:
+            idCancion: {type: integer, example: 25, format: int64, minimum: 1, maximum: 9223372036854775807}
+            fechaRegistro: {type: string, example: '2026-12-19T09:25:00Z', format: date-time}
+          required: [idCancion, fechaRegistro]
+    AddEntradaColaRequestDTO:
+      type: object
+      properties:
+        urlOrigen:
+          type: string
+          example: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+          format: uri
+          maxLength: 500
+          pattern: ^https://
+          description: URL HTTPS de YouTube o SoundCloud. Se valida el proveedor y el contenido en servidor.
+      required: [urlOrigen]
+      additionalProperties: false
+    EntradaColaCompartidaDTO:
+      type: object
+      properties:
+        idEntrada: {type: integer, example: 101, format: int64, minimum: 1, maximum: 9223372036854775807}
+        idSala: {type: integer, example: 10, format: int64, minimum: 1, maximum: 9223372036854775807}
+        idAnadidoPor: {type: integer, example: 2, format: int64, minimum: 1, maximum: 9223372036854775807, nullable: true}
+        nombreAnadidoPor: {type: string, example: Alex, nullable: true, maxLength: 80}
+        ordenCola: {type: integer, example: 1, minimum: 1, maximum: 2147483647}
+        estadoEntrada: {type: string, example: PENDIENTE, enum: [PENDIENTE, REPRODUCIENDO, REPRODUCIDA]}
+        fechaAnadida: {type: string, example: '2026-12-19T09:40:00Z', format: date-time}
+        votosCount: {type: integer, example: 4, minimum: 0}
+        cancion: {$ref: '#/components/schemas/CancionReferenciaResponseDTO'}
+      required: [idEntrada, idSala, idAnadidoPor, nombreAnadidoPor, ordenCola, estadoEntrada, fechaAnadida, votosCount, cancion]
+      description: Datos comunes a todos los participantes. Si se elimina la cuenta del autor, idAnadidoPor y nombreAnadidoPor son null.
+    EntradaColaResponseDTO:
+      allOf:
+        - {$ref: '#/components/schemas/EntradaColaCompartidaDTO'}
+        - type: object
+          properties:
+            votadoPorMi: {type: boolean, example: true, description: Indica si el usuario autenticado ha votado esta entrada.}
+          required: [votadoPorMi]
+    VotoResponseDTO:
+      type: object
+      properties:
+        idVoto: {type: integer, example: 77, format: int64, minimum: 1, maximum: 9223372036854775807}
+        idEntrada: {type: integer, example: 101, format: int64, minimum: 1, maximum: 9223372036854775807}
+        idUsuario: {type: integer, example: 2, format: int64, minimum: 1, maximum: 9223372036854775807}
+        fechaVoto: {type: string, example: '2026-12-19T09:45:00Z', format: date-time}
+        votosCount: {type: integer, example: 5, minimum: 1}
+      required: [idVoto, idEntrada, idUsuario, fechaVoto, votosCount]
+    UpdateEstadoReproduccionDTO:
+      type: object
+      properties:
+        idEntradaActual: {type: integer, example: 101, format: int64, minimum: 1, maximum: 9223372036854775807, nullable: true}
+        estadoReproductor: {type: string, example: REPRODUCIENDO, enum: [PAUSADO, REPRODUCIENDO, DETENIDO]}
+        posicionMs: {type: integer, example: 42500, minimum: 0, maximum: 2147483647}
+      required: [idEntradaActual, estadoReproductor, posicionMs]
+      additionalProperties: false
+      description: Los tres campos son obligatorios. DETENIDO exige idEntradaActual=null y posicionMs=0; REPRODUCIENDO o PAUSADO requieren
+        una entrada válida de la sala. La posición no puede superar la duración conocida.
+    EstadoReproduccionResponseDTO:
+      type: object
+      properties:
+        idSala: {type: integer, example: 10, format: int64, minimum: 1, maximum: 9223372036854775807}
+        idEntradaActual: {type: integer, example: 101, format: int64, minimum: 1, maximum: 9223372036854775807, nullable: true}
+        estadoReproductor: {type: string, example: REPRODUCIENDO, enum: [PAUSADO, REPRODUCIENDO, DETENIDO]}
+        posicionMs: {type: integer, example: 42500, minimum: 0, maximum: 2147483647}
+        marcaTiempoServidor: {type: string, example: '2026-12-19T09:50:00Z', format: date-time, description: Instante UTC al que se refiere
+            posicionMs; generado por el servidor.}
+      required: [idSala, idEntradaActual, estadoReproductor, posicionMs, marcaTiempoServidor]
+    ErrorDetalleDTO:
+      type: object
+      required: [field, issue]
+      properties:
+        field: {type: string, example: nombre}
+        issue: {type: string, example: No puede estar vacío.}
+    ErrorResponse:
+      type: object
+      required: [timestamp, status, error, code, message, path, details]
+      properties:
+        timestamp: {type: string, format: date-time, example: '2026-12-18T10:00:00Z'}
+        status: {type: integer, example: 400, minimum: 400, maximum: 599}
+        error: {type: string, example: Bad Request}
+        code: {type: string, example: VALIDATION_ERROR}
+        message: {type: string, example: Los datos enviados contienen errores de validación.}
+        path: {type: string, example: /api/v1/salas}
+        details:
+          type: array
+          nullable: true
+          items: {$ref: '#/components/schemas/ErrorDetalleDTO'}
+          example:
+            - field: nombre
+              issue: El nombre no puede estar vacío.
+    SalaPageResponseDTO:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/SalaResumenResponseDTO'}
+          example:
+            - idSala: 10
+              idCreador: 1
+              nombre: Indie Synth Session
+              privacidad: PUBLICA
+              fechaCreacion: '2026-12-19T09:15:00Z'
+        page: {type: integer, example: 1, minimum: 1}
+        limit: {type: integer, example: 10, minimum: 1, maximum: 50}
+        total: {type: integer, example: 1, minimum: 0, format: int64}
+        totalPages: {type: integer, example: 1, minimum: 0}
+      required: [items, page, limit, total, totalPages]
+    CancionPageResponseDTO:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/CancionReferenciaResponseDTO'}
+          example:
+            - proveedor: YOUTUBE
+              idExterno: dQw4w9WgXcQ
+              titulo: Never Gonna Give You Up
+              artistaOCanal: Rick Astley
+              duracionSegundos: 213
+              urlOrigen: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+              urlMiniatura: https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg
+              idCancion: 25
+              fechaRegistro: '2026-12-19T09:25:00Z'
+        page: {type: integer, example: 1, minimum: 1}
+        limit: {type: integer, example: 10, minimum: 1, maximum: 50}
+        total: {type: integer, example: 1, minimum: 0, format: int64}
+        totalPages: {type: integer, example: 1, minimum: 0}
+      required: [items, page, limit, total, totalPages]
+    ParticipantesActualizadosEventoDTO:
+      type: object
+      properties:
+        type: {type: string, example: PARTICIPANTS_UPDATED, enum: [PARTICIPANTS_UPDATED]}
+        idSala: {type: integer, example: 10, format: int64, minimum: 1, maximum: 9223372036854775807}
+        timestamp: {type: string, example: '2026-12-19T10:00:00Z', format: date-time}
+        data:
+          type: array
+          items: {$ref: '#/components/schemas/ParticipanteSalaResponseDTO'}
+          example:
+            - idParticipacion: 5
+              idSala: 10
+              idUsuario: 2
+              nombreUsuario: Alex
+              conectado: true
+              fechaUnion: '2026-12-19T09:20:00Z'
+              esAdministrador: false
+      required: [type, idSala, timestamp, data]
+    ColaActualizadaEventoDTO:
+      type: object
+      properties:
+        type: {type: string, example: QUEUE_UPDATED, enum: [QUEUE_UPDATED]}
+        idSala: {type: integer, example: 10, format: int64, minimum: 1, maximum: 9223372036854775807}
+        timestamp: {type: string, example: '2026-12-19T10:00:00Z', format: date-time}
+        data:
+          type: array
+          items: {$ref: '#/components/schemas/EntradaColaCompartidaDTO'}
+          example:
+            - idEntrada: 101
+              idSala: 10
+              idAnadidoPor: 2
+              nombreAnadidoPor: Alex
+              ordenCola: 1
+              estadoEntrada: PENDIENTE
+              fechaAnadida: '2026-12-19T09:40:00Z'
+              votosCount: 4
+              cancion:
+                proveedor: YOUTUBE
+                idExterno: dQw4w9WgXcQ
+                titulo: Never Gonna Give You Up
+                artistaOCanal: Rick Astley
+                duracionSegundos: 213
+                urlOrigen: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+                urlMiniatura: https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg
+                idCancion: 25
+                fechaRegistro: '2026-12-19T09:25:00Z'
+      required: [type, idSala, timestamp, data]
+    ReproduccionActualizadaEventoDTO:
+      type: object
+      properties:
+        type: {type: string, example: PLAYBACK_UPDATED, enum: [PLAYBACK_UPDATED]}
+        idSala: {type: integer, example: 10, format: int64, minimum: 1, maximum: 9223372036854775807}
+        timestamp: {type: string, example: '2026-12-19T10:00:00Z', format: date-time}
+        data: {$ref: '#/components/schemas/EstadoReproduccionResponseDTO'}
+      required: [type, idSala, timestamp, data]
+    SalaEliminadaEventoDTO:
+      type: object
+      properties:
+        type: {type: string, example: ROOM_DELETED, enum: [ROOM_DELETED]}
+        idSala: {type: integer, example: 10, format: int64, minimum: 1, maximum: 9223372036854775807}
+        timestamp: {type: string, example: '2026-12-19T10:00:00Z', format: date-time}
+      required: [type, idSala, timestamp]
+x-websocket:
+  description: 'Contrato complementario de eventos de sala, no operaciones REST. Transporte Spring WebSockets; el backend comprueba JWT,
+    expiración, existencia de cuenta y participación antes de autorizar conexión/suscripción y mensajes. Las suscripciones no autorizadas
+    se rechazan; no se envían tokens en URLs. El cliente no publica cambios directamente a otros clientes: las mutaciones REST validadas
+    generan eventos tras confirmar la transacción. Presencia se activa al suscribirse a la sala y se desactiva al cerrar la última conexión
+    del usuario; se restablece tras el reinicio. Al reconectar, consultar participantes, cola y estado REST. El evento de cola no contiene
+    el dato personalizado votadoPorMi; conservarlo por idEntrada o recuperar GET cola si es necesario. Al eliminar sala se notifica y
+    finaliza el acceso. El cliente usa la posición de referencia, marca de tiempo y tiempo transcurrido (ajustando desfase de reloj) solo
+    si REPRODUCIENDO. Si el creador se desconecta, la pista puede continuar pero no se garantiza avance automático. Los proveedores pueden
+    impedir reproducir o sincronizar; la métrica de RF-13 (<2 s con 3 usuarios en condiciones normales) se comprobará al implementar.'
+  requisitos: [RF-03, RF-09, RF-12, RF-13, RF-14]
+  events:
+    PARTICIPANTS_UPDATED: {payload: {$ref: '#/components/schemas/ParticipantesActualizadosEventoDTO'}}
+    QUEUE_UPDATED: {payload: {$ref: '#/components/schemas/ColaActualizadaEventoDTO'}}
+    PLAYBACK_UPDATED: {payload: {$ref: '#/components/schemas/ReproduccionActualizadaEventoDTO'}}
+    ROOM_DELETED: {payload: {$ref: '#/components/schemas/SalaEliminadaEventoDTO'}}
